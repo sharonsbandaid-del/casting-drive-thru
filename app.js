@@ -207,8 +207,8 @@ function renderRows(){
       else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="已拍攝"'+(future?' disabled title="拍攝日當天之後才能標記"':'')+'>'+(future?'拍攝日後可標記':'標記已拍攝')+'</button><button class="btn sm ghost" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="待確認">退回待確認</button></div>';
       else if(sh.status==="已拍攝") act='<button class="btn sm ghost" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="已確認"'+(invoiced?' disabled title="本期已請款，需先撤銷請款"':'')+'>'+(invoiced?'已請款・鎖定':'撤銷已拍攝')+'</button>';
     } else if(sh.status==="已拍攝"){ act='<div class="acts"><button class="btn sm ghost" data-notice="'+sh.id+'">📋 通告單</button></div><span class="meta">誤標請通知三根木撤銷</span>'; }
-    else if(canLock) act='<div class="acts">'+btnLock+'<button class="btn sm" data-notice="'+sh.id+'" title="敲通告：複製文字或存成圖片">📋 通告單</button><button class="btn sm ghost" data-addto="'+sh.id+'" title="在這場追加一支素材">＋ 追加</button><button class="btn sm ghost" data-resched="'+sh.id+'">改期</button></div>';
-    else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-notice="'+sh.id+'">📋 通告單</button>'+(isInvoiced(shootCycle(sh))?'':'<button class="btn sm ghost" data-addto="'+sh.id+'" title="在這場追加一支素材">＋ 追加</button>')+'<button class="btn sm ghost" data-resched="'+sh.id+'">改期</button></div>';
+    else if(canLock) act='<div class="acts">'+btnLock+'<button class="btn sm" data-notice="'+sh.id+'" title="敲通告：複製文字或存成圖片">📋 通告單</button><button class="btn sm ghost" data-addto="'+sh.id+'" title="在這場追加一支素材">＋ 追加</button><button class="btn sm ghost" data-resched="'+sh.id+'">改期</button><button class="btn sm ghost" data-swap="'+sh.id+'" title="演員臨時不能拍：換人（可同時換日期）">換演員</button></div>';
+    else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-notice="'+sh.id+'">📋 通告單</button>'+(isInvoiced(shootCycle(sh))?'':'<button class="btn sm ghost" data-addto="'+sh.id+'" title="在這場追加一支素材">＋ 追加</button>')+'<button class="btn sm ghost" data-resched="'+sh.id+'">改期</button>'+(isInvoiced(shootCycle(sh))?'':'<button class="btn sm ghost" data-swap="'+sh.id+'" title="演員臨時不能拍：換人（可同時換日期）">換演員</button>')+'</div>';
     const dateCell = !sh.active ? esc(sh.date)
       : sh.locked ? '<span class="lockd">'+esc(slash(sh.date))+'</span>'+((sh.live[0]||{}).lockedBy?'<div class="meta">'+esc(sh.live[0].lockedBy)+' 確認</div>':'')
       : '<div class="cand-list">'+sh.cands.map(d=>'<span class="cand'+(lockOK(d)?'':' late')+'" title="'+(lockOK(d)?'':'來不及辦保險')+'">'+esc(shortW(d))+'</span>').join("")+'</div>'
@@ -324,6 +324,68 @@ $("xrows").addEventListener("click",e=>{
   if(e.target.closest("[data-x-cancel]")){ renderExport(); return; }
 });
 
+/* 預約總表：換演員（可同時換日期）：先幫新演員建好同樣內容的預約，成功後再取消原本的素材 */
+let swapShoot=null;
+function openSwap(id){
+  const sh=shootById(id); if(!sh||!sh.active) return; swapShoot=sh;
+  const a=actorById(sh.actor)||{name:sh.actor};
+  $("sw-info").textContent="原演員："+a.name+"（"+sh.actor+"）・"+(sh.locked?"✓ "+slashW(sh.date):"候選 "+sh.cands.map(shortD).join("、"))+"・"+sh.live.length+" 支素材："+sh.live.map(b=>b.product+"「"+b.title+"」").join("、");
+  $("sw-actor").innerHTML='<option value="">請選擇新演員</option>'+actors.filter(x=>x.status==="可接案"&&!x.archived&&x.id!==sh.actor).map(x=>'<option value="'+x.id+'">'+esc(x.id+"　"+x.name+"（"+x.gender+"・"+age(x.birth)+"歲）")+'</option>').join("");
+  const ds = sh.locked ? [sh.date] : sh.cands.slice(0,3);
+  ["sw-d1","sw-d2","sw-d3"].forEach((k,i)=>{ $(k).value=ds[i]||""; });
+  $("sw-msg").innerHTML=""; $("sw-otok").checked=false; $("sw-otok-wrap").classList.add("hidden"); swapPreview();
+  $("swapdlg").showModal();
+}
+function swapDates(){ return [...new Set(["sw-d1","sw-d2","sw-d3"].map(k=>$(k).value).filter(Boolean))].sort(); }
+function swapPreview(){
+  const sh=swapShoot, na=$("sw-actor").value, ds=swapDates(); if(!sh) return;
+  if(!na||!ds.length){ $("sw-prev").className="meta"; $("sw-prev").textContent="選好新演員和日期後，會用同樣的素材內容幫新演員建立預約，並取消原本的素材。"; return; }
+  const ex = (ds.length===1 && lockedShootOn(na,ds[0])) || pendingGroup(na,ds);
+  const tot = sh.hours + (ex?ex.hours:0);
+  $("sw-otok-wrap").classList.toggle("hidden", tot<=CAP);
+  $("sw-prev").className="msg "+(tot>CAP?"err":"info");
+  $("sw-prev").textContent = (ex ? (ex.locked ? "新演員在 "+slashW(ex.date)+" 已有確認的拍攝，會直接併入（已確認）" : "新演員已有相同候選日的待敲定拍攝，會併為同一場") : "會幫新演員新增 1 場"+(ds.length>1?"（候選 "+ds.map(shortD).join("、")+"，待確認）":"（"+shortW(ds[0])+"，待確認）"))
+    + "，共 "+tot+" 小時"+(tot>CAP?"，超過 "+CAP+" 小時上限":"")+"。合約條件改用新演員的演員卡。";
+}
+["sw-actor","sw-d1","sw-d2","sw-d3"].forEach(k=>$(k).addEventListener("change",swapPreview));
+$("sw-x").onclick=$("sw-cancel").onclick=()=>$("swapdlg").close();
+$("swapdlg").addEventListener("click",e=>{ if(e.target===$("swapdlg")) $("swapdlg").close(); });
+$("sw-ok").onclick=async()=>{
+  const err=t=>{ $("sw-msg").innerHTML='<div class="msg err">'+esc(t)+'</div>'; };
+  const sh=swapShoot, na=$("sw-actor").value, ds=swapDates();
+  if(!na) return err("請選擇新演員。"); if(!ds.length) return err("請至少填 1 個拍攝日期。");
+  const ex=(ds.length===1 && lockedShootOn(na,ds[0])) || pendingGroup(na,ds); const tot=sh.hours+(ex?ex.hours:0);
+  if(tot>CAP && !$("sw-otok").checked) return err("新的這場加總 "+tot+" 小時，超過上限 "+CAP+" 小時。請勾選已確認超時，或換其他日期。");
+  const oldA=actorById(sh.actor)||{name:sh.actor}, newA=actorById(na)||{name:na};
+  const items=sh.live.slice().sort((x,y)=>x.id.localeCompare(y.id)); const before=items.map(b=>({...b}));
+  $("sw-ok").disabled=true; busy(true);
+  const made=[];
+  for(const b of items){
+    const { data, error } = await sb.rpc("create_booking",{p_actor:na,p_dates:ds,p_hours:b.hours,p_product:b.product,p_team:b.team||null,p_role:b.role,
+      p_material_no:b.mno||null,p_title:b.title,p_place:b.place||null,p_start:b.start||null,p_script:b.script||null,
+      p_note:(b.note?b.note+"；":"")+"由 "+oldA.name+"（"+sh.actor+"）更換",p_overtime_ok:$("sw-otok").checked});
+    if(error){
+      for(const m of made) await sb.rpc("delete_booking",{p_id:m,p_reason:"換演員未完成，自動撤回"});
+      busy(false); $("sw-ok").disabled=false; await reload(true);
+      return err("「"+b.title+"」無法幫 "+newA.name+" 建立："+errText(error)+"。原本的預約都沒有變動。");
+    }
+    made.push(data.id);
+  }
+  const failed=[];
+  for(const b of items){ const { error } = await sb.rpc("set_booking_cancelled",{p_id:b.id,p_cancel:true}); if(error) failed.push(b.title); }
+  await reload(true); busy(false); $("sw-ok").disabled=false; $("swapdlg").close();
+  toast("已換成 "+newA.name+"：新增 "+made.length+" 支素材"+(failed.length?"；以下原素材取消失敗，請手動取消："+failed.join("、"):"，原本的素材已取消"),null);
+  if(role!=="casting" && before.some(b=>b.status==="已確認")) showSwapNotice(before,newA,na,ds);
+};
+function showSwapNotice(items,newA,na,ds){
+  const b=items[0], a=actorById(b.actor)||{name:b.actor};
+  const text=["Mia 您好：","","以下通告更換演員"+(ds.length===1&&ds[0]===b.date?"":"與日期")+"，原演員的合約請先暫停；新的日期確認後會再寄通告單，謝謝！","",
+    "■ 原演員："+a.name+"（"+b.actor+"）・"+slashW(b.date),"■ 新演員："+newA.name+"（"+na+"）・"+(ds.length>1?"候選 "+ds.map(slashW).join("、"):slashW(ds[0])),
+    "■ 素材："+items.map(x=>bkName(x)+" "+x.title).join("、"),"","平台連結："+location.origin+location.pathname].join("\n");
+  showNotice({heading:"換演員通知", sub:"已確認的通告換演員，請通知 Mia", urgent:"", subject:"【換演員】"+a.name+" → "+newA.name+"（"+items.length+" 支素材）", text, file:"換演員通知_"+a.name+"_"+newA.name,
+    rows:[["原演員",a.name+"（"+b.actor+"）"],["原拍攝日",slashW(b.date)],["新演員",newA.name+"（"+na+"）"],["新日期",ds.map(shortW).join("、")],["素材",items.length+" 支"]]});
+}
+
 /* 預約總表：在這場拍攝追加一支素材 → 帶到預約登記，演員與日期已填好 */
 function addToShoot(id){
   const sh=shootById(id); if(!sh) return;
@@ -410,6 +472,7 @@ $("rows").addEventListener("click",e=>{
   const rs=e.target.closest("[data-resched]"); if(rs){ const sh=shootById(rs.dataset.resched); if(sh) openResched(sh.live.map(b=>b.id)); return; }
   const nt=e.target.closest("[data-notice]"); if(nt){ openNotice(nt.dataset.notice); return; }
   const ad=e.target.closest("[data-addto]"); if(ad){ addToShoot(ad.dataset.addto); return; }
+  const sw=e.target.closest("[data-swap]"); if(sw){ openSwap(sw.dataset.swap); return; }
   const btn=e.target.closest("[data-act]"); if(!btn) return;
   const b=bookings.find(x=>x.id===btn.dataset.id);
   if(btn.dataset.act==="待確認"){ /* 恢復：先在畫面上檢查，資料庫也會再檢查一次 */
