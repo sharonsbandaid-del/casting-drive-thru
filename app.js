@@ -38,12 +38,13 @@ function shootsIn(list){
 const CAP = 6;
 /* KOC 規則：同一位演員只能幫一個商品拍 KOC（該 KOC 合約有效期間內）；情境可跨商品 */
 function kocLock(actor, product, role, date, exclude){
+  return null;  // 已解除 KOC 不能共用演員的限制
   if(role!=="KOC") return null;
   return bookings.filter(b=>b.actor===actor && b.role==="KOC" && counts(b) && b.product!==product && b.id!==exclude && kocEnd(b)>=date)
     .sort((x,y)=>x.date.localeCompare(y.date))[0] || null;
 }
 const kocEnd = b => endOf(b.start||b.date, b.length);
-const kocOf = actor => { const l=bookings.filter(b=>b.actor===actor&&b.role==="KOC"&&counts(b)&&kocEnd(b)>=fmt(today)); return l.length? {product:l[0].product, end:l.map(kocEnd).sort().pop()} : null; };
+const kocOf = actor => { const l=bookings.filter(b=>b.actor===actor&&b.role==="KOC"&&counts(b)&&kocEnd(b)>=fmt(today)); return l.length? {product:[...new Set(l.map(b=>b.product))].join("、"), end:l.map(kocEnd).sort().pop()} : null; };
 const activeShoots = (prefix) => shootsIn(bookings.filter(b=>b.date.startsWith(prefix))).filter(s=>s.active);
 /* 請款期數：每 7 個拍攝人次為一期，依預約順序排入第一個未滿、未請款的期數 */
 const shootCycle = sh => (sh.live[0]||sh.items[0]).cycle;

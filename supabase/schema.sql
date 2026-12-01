@@ -994,3 +994,14 @@ begin
     perform log_status(x.id, x.status, '改期・候選 ' || array_to_string(array(select to_char(z,'MM/DD') from unnest(v_dates) z), '/'));
   end loop;
 end $$;
+
+-- ============================================================
+-- 以下為 013 版更新，全新安裝時一併建立
+-- ============================================================
+-- 013：解除「同一位演員只能幫一個商品拍 KOC」的限制
+-- （KOC 衝突檢查一律視為沒有衝突；可以重複執行）
+-- ============================================================
+create or replace function public.koc_conflict(p_actor text, p_product text, p_date date, p_exclude text default null)
+returns text language sql stable security definer set search_path = public as $$
+  select null::text
+$$;
