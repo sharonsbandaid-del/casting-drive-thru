@@ -751,21 +751,20 @@ function openNotice(shootId){
   const sh=shootById(shootId); if(!sh||!sh.active) return;
   if(sh.status==="待確認") return openCallSheet(sh);
   const a=actorById(sh.actor)||{name:sh.actor}; const live=sh.live.slice().sort((x,y)=>x.id.localeCompare(y.id)); const b0=live[0];
-  const lockDay=localDay(b0.lockedAt), wd=workdaysBetween(lockDay,sh.date), urgent=sh.date<addWorkdays(lockDay,LOCK_WD);
-  const due=subWorkdays(sh.date,1), places=[...new Set(live.map(b=>b.place).filter(Boolean))].join("、")||"未填";
+  const lockDay=localDay(b0.lockedAt), urgent=false;
+  const places=[...new Set(live.map(b=>b.place).filter(Boolean))].join("、")||"未填";
   const items=live.map((b,i)=>(i+1)+". "+bkName(b)+"｜"+b.product+"・"+b.team+"｜"+b.role+"｜"+b.title+"｜"+b.hours+" 小時");
   const terms=termsRows(b0);
-  const text=["Mia 您好：","","以下演員的拍攝日期已確認，麻煩協助辦理保險與合約，謝謝！",
-    urgent?"【急件】確認日到拍攝日只有 "+wd+" 個工作天，保險時程不足，請協助趕件或回覆是否可行。":null,"",
-    "■ 拍攝日："+slashW(sh.date)+"（已確認）","■ 保險需完成："+slashW(due)+" 前","■ 演員："+a.name+"（"+sh.actor+"）","■ 拍攝地點："+places,"■ 預估總時數："+sh.hours+" 小時","",
+  const text=["Mia 您好：","","以下演員的拍攝日期已確認，麻煩協助處理合約，謝謝！",
+    "■ 拍攝日："+slashW(sh.date)+"（已確認）","■ 演員："+a.name+"（"+sh.actor+"）","■ 拍攝地點："+places,"■ 預估總時數："+sh.hours+" 小時","",
     "■ 拍攝內容（共 "+live.length+" 支"+(live.length>1?"，同日同場算 1 人次":"")+"）",...items,"",
     "■ 合約條件",...terms.map(t=>t[0]+"："+t[1]),"",
     "登記人："+[...new Set(live.map(b=>b.by))].join("、")+"　確認："+(b0.lockedBy||"")+" "+shortD(lockDay),
-    "平台連結："+location.origin+location.pathname,"","※ 演員本名、身分證字號等保險所需個資，請向 Casting 公司（阿森）索取。"].filter(x=>x!==null).join("\n");
-  showNotice({heading:"通告單", sub:"保險・合約用（寄給 Mia）", urgent: urgent?"【急件】確認到拍攝只有 "+wd+" 個工作天":"",
-    subject:(urgent?"【急件】":"")+"【通告】"+a.name+" "+slashW(sh.date)+"（"+live.length+" 支素材）", text,
+    "平台連結："+location.origin+location.pathname,"","※ 演員本名、身分證字號等個資，請向 Casting 公司（阿森）索取。"].filter(x=>x!==null).join("\n");
+  showNotice({heading:"通告單", sub:"合約用（寄給 Mia）", urgent:"",
+    subject:"【通告】"+a.name+" "+slashW(sh.date)+"（"+live.length+" 支素材）", text,
     file:"通告單_"+a.name+"_"+sh.date,
-    rows:[["拍攝日","✓ "+slashW(sh.date)],["保險需完成",slashW(due)+" 前"],["演員",a.name+"（"+sh.actor+"）"],["拍攝地點",places],["預估總時數",sh.hours+" 小時"],"cut","#拍攝內容（共 "+live.length+" 支）",
+    rows:[["拍攝日","✓ "+slashW(sh.date)],["演員",a.name+"（"+sh.actor+"）"],["拍攝地點",places],["預估總時數",sh.hours+" 小時"],"cut","#拍攝內容（共 "+live.length+" 支）",
       ...live.map(b=>[bkName(b),b.product+"・"+b.role+"・"+b.title+"・"+b.hours+"h"]),"cut","#合約條件",...terms,"cut",["登記人",[...new Set(live.map(b=>b.by))].join("、")],["確認",(b0.lockedBy||"")+" "+shortD(lockDay)]]});
 }
 /* 未確認：敲通告單（複製或存圖給阿森） */
@@ -781,7 +780,7 @@ function openCallSheet(sh){
 }
 function showCancelNotice(b){
   const a=actorById(b.actor)||{name:b.actor}; const left=bookings.filter(x=>x.shoot===b.shoot&&x.id!==b.id&&counts(x));
-  const text=["Mia 您好：","","以下素材已取消，若已開始辦理保險或合約，請先暫停，謝謝！","",
+  const text=["Mia 您好：","","以下素材已取消，若已開始處理合約，請先暫停，謝謝！","",
     "■ 演員："+a.name+"（"+b.actor+"）","■ 原拍攝日："+slashW(b.date),"■ 取消素材："+bkName(b)+"｜"+b.product+"・"+b.role+"｜"+b.title,"",
     left.length?"同場其他 "+left.length+" 支素材照常拍攝："+left.map(x=>bkName(x)+" "+x.title).join("、"):"這位演員當天的拍攝已全部取消。",
     "","平台連結："+location.origin+location.pathname].join("\n");
@@ -790,7 +789,7 @@ function showCancelNotice(b){
 }
 function showReschedNotice(items, dates){
   const b=items[0], a=actorById(b.actor)||{name:b.actor};
-  const text=["Mia 您好：","","以下通告已改期，原日期的保險與合約請先暫停；新日期確認後會再寄通告單，謝謝！","",
+  const text=["Mia 您好：","","以下通告已改期，原日期的合約請先暫停；新日期確認後會再寄通告單，謝謝！","",
     "■ 演員："+a.name+"（"+b.actor+"）","■ 原拍攝日："+slashW(b.date)+"（已取消確認）","■ 新的候選日："+dates.map(slashW).join("、"),
     "■ 素材："+items.map(x=>bkName(x)+" "+x.title).join("、"),"","平台連結："+location.origin+location.pathname].join("\n");
   showNotice({heading:"改期通知", sub:"已確認的通告改期，請通知 Mia", urgent:"", subject:"【改期】"+a.name+" 原 "+slashW(b.date)+"（"+items.length+" 支素材）", text, file:"改期通知_"+a.name+"_"+b.date,
