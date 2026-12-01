@@ -206,8 +206,8 @@ function renderRows(){
       else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="已拍攝"'+(future?' disabled title="拍攝日當天之後才能標記"':'')+'>'+(future?'拍攝日後可標記':'標記已拍攝')+'</button><button class="btn sm ghost" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="待確認">退回待確認</button></div>';
       else if(sh.status==="已拍攝") act='<button class="btn sm ghost" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="已確認"'+(invoiced?' disabled title="本期已請款，需先撤銷請款"':'')+'>'+(invoiced?'已請款・鎖定':'撤銷已拍攝')+'</button>';
     } else if(sh.status==="已拍攝"){ act='<div class="acts"><button class="btn sm ghost" data-notice="'+sh.id+'">📋 通告單</button></div><span class="meta">誤標請通知三根木撤銷</span>'; }
-    else if(canLock) act='<div class="acts">'+btnLock+'<button class="btn sm" data-notice="'+sh.id+'" title="敲通告：寄給阿森、複製文字或存成圖片">📋 通告單</button><button class="btn sm ghost" data-resched="'+sh.id+'">改期</button></div>';
-    else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-notice="'+sh.id+'">📋 通告單</button><button class="btn sm ghost" data-resched="'+sh.id+'">改期</button></div>';
+    else if(canLock) act='<div class="acts">'+btnLock+'<button class="btn sm" data-notice="'+sh.id+'" title="敲通告：複製文字或存成圖片">📋 通告單</button><button class="btn sm ghost" data-addto="'+sh.id+'" title="在這場追加一支素材">＋ 追加</button><button class="btn sm ghost" data-resched="'+sh.id+'">改期</button></div>';
+    else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-notice="'+sh.id+'">📋 通告單</button>'+(isInvoiced(shootCycle(sh))?'':'<button class="btn sm ghost" data-addto="'+sh.id+'" title="在這場追加一支素材">＋ 追加</button>')+'<button class="btn sm ghost" data-resched="'+sh.id+'">改期</button></div>';
     const dateCell = !sh.active ? esc(sh.date)
       : sh.locked ? '<span class="lockd">'+esc(slash(sh.date))+'</span>'+((sh.live[0]||{}).lockedBy?'<div class="meta">'+esc(sh.live[0].lockedBy)+' 確認</div>':'')
       : '<div class="cand-list">'+sh.cands.map(d=>'<span class="cand'+(lockOK(d)?'':' late')+'" title="'+(lockOK(d)?'':'來不及辦保險')+'">'+esc(shortW(d))+'</span>').join("")+'</div>'
@@ -323,6 +323,16 @@ $("xrows").addEventListener("click",e=>{
   if(e.target.closest("[data-x-cancel]")){ renderExport(); return; }
 });
 
+/* 預約總表：在這場拍攝追加一支素材 → 帶到預約登記，演員與日期已填好 */
+function addToShoot(id){
+  const sh=shootById(id); if(!sh) return;
+  const dates = sh.locked ? [sh.date] : sh.cands.slice(0,3);
+  setTab("book"); $("b-actor").value=sh.actor; $("b-actor").dispatchEvent(new Event("change"));
+  ["b-date","b-date2","b-date3"].forEach((k,i)=>{ $(k).value=dates[i]||""; });
+  $("b-mno").value=""; $("b-title").value=""; $("b-note").value="";
+  syncForm("date"); $("b-mno").focus();
+  toast("已帶入 "+((actorById(sh.actor)||{}).name||sh.actor)+" "+(sh.locked?shortW(sh.date):"候選 "+dates.map(shortD).join("、"))+"，填好素材後送出就會併入這場",null);
+}
 function bookActor(id){ setTab("book"); $("b-actor").value=id; if(!$("b-date").value){ const d=new Date(today); d.setDate(d.getDate()+7); $("b-date").value=fmt(d); } syncForm("date"); $("b-title").focus(); }
 /* MENU：演員細節 */
 function openActorView(id){
@@ -398,6 +408,7 @@ $("rows").addEventListener("click",e=>{
   const lk=e.target.closest("[data-lock]"); if(lk){ openLock(lk.dataset.lock); return; }
   const rs=e.target.closest("[data-resched]"); if(rs){ const sh=shootById(rs.dataset.resched); if(sh) openResched(sh.live.map(b=>b.id)); return; }
   const nt=e.target.closest("[data-notice]"); if(nt){ openNotice(nt.dataset.notice); return; }
+  const ad=e.target.closest("[data-addto]"); if(ad){ addToShoot(ad.dataset.addto); return; }
   const btn=e.target.closest("[data-act]"); if(!btn) return;
   const b=bookings.find(x=>x.id===btn.dataset.id);
   if(btn.dataset.act==="待確認"){ /* 恢復：先在畫面上檢查，資料庫也會再檢查一次 */
