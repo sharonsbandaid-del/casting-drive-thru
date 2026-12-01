@@ -56,7 +56,7 @@ const statusCls = {"待確認":"s-warn","已確認":"s-info","已拍攝":"s-ok",
 const toD = s => { const [y,m,d]=s.split("-").map(Number); return new Date(y,m-1,d); };
 const fmt = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
 const slash = s => s ? s.replace(/-/g,"/") : "";
-/* 工作天（週末與國定假日不算）：候選日最早 10 個工作天後；鎖定日＝D1，拍攝日需在 D10 以後才來得及辦保險 */
+/* 工作天（週末與國定假日不算）：只用來在通告單上算保險時程（確認日＝D1，拍攝日在 D10 以前標【急件】） */
 let offdays = new Set();
 const isWorkday = s => { const w=toD(s).getDay(); return w!==0 && w!==6 && !offdays.has(s); };
 function addWorkdays(s,n){ const d=toD(s); let k=0; while(k<n){ d.setDate(d.getDate()+1); if(isWorkday(fmt(d))) k++; } return fmt(d); }
@@ -64,7 +64,7 @@ function subWorkdays(s,n){ const d=toD(s); let k=0; while(k<n){ d.setDate(d.getD
 function workdaysBetween(a,b){ if(b<=a) return 0; const d=toD(a); let n=0; while(fmt(d)<b){ d.setDate(d.getDate()+1); if(isWorkday(fmt(d))) n++; } return n; }
 const MIN_WD = 10, LOCK_WD = 9;
 const minShootDate = () => addWorkdays(fmt(today), MIN_WD);
-const lockOK = d => d >= addWorkdays(fmt(today), LOCK_WD);
+const lockOK = d => true;  // 不再限制／警示候選日
 const lockBy = d => subWorkdays(d, LOCK_WD);
 const shortD = s => s ? s.slice(5).replace("-","/") : "";
 const shortW = s => s ? shortD(s)+"（"+"日一二三四五六"[toD(s).getDay()]+"）" : "";
@@ -194,24 +194,24 @@ function renderRows(){
   const srcAll = ($("l-scope").value==="all" ? bookings : cycBk());
   if(st==="已刪除"){ renderDeleted(srcAll.filter(b=>b.status==="已刪除")); return; }
   const shoots = shootsIn(srcAll.filter(b=>b.status!=="已刪除")).filter(sh=>!st||sh.status===st||sh.items.some(b=>b.status===st));
-  $("l-hint").textContent = role==="casting" ? "Casting 身分：從候選日中鎖定拍攝日、標記已拍攝" : "大廣身分：從候選日鎖定日期後，可寄通告單給 Mia；同場素材全部取消才會釋出人次";
+  $("l-hint").textContent = role==="casting" ? "Casting 身分：從候選日中確認拍攝日、標記已拍攝" : "大廣身分：確認日期後，可寄通告單給 Mia；同場素材全部取消才會釋出人次";
   $("rows").innerHTML = shoots.map(sh=>{
     const a = actorById(sh.actor); let act="";
     const canLock = sh.active && sh.status==="待確認";
-    const btnLock = canLock ? '<button class="btn sm primary" data-lock="'+sh.id+'">🔒 鎖定日期</button>' : '';
+    const btnLock = canLock ? '<button class="btn sm primary" data-lock="'+sh.id+'">✓ 確認日期</button>' : '';
     if(role==="casting"){
       const future = sh.date > fmt(today);
       const invoiced = isInvoiced(shootCycle(sh));
       if(canLock) act=btnLock;
-      else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="已拍攝"'+(future?' disabled title="拍攝日當天之後才能標記"':'')+'>'+(future?'拍攝日後可標記':'標記已拍攝')+'</button><button class="btn sm ghost" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="待確認">解除鎖定</button></div>';
+      else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="已拍攝"'+(future?' disabled title="拍攝日當天之後才能標記"':'')+'>'+(future?'拍攝日後可標記':'標記已拍攝')+'</button><button class="btn sm ghost" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="待確認">退回待確認</button></div>';
       else if(sh.status==="已拍攝") act='<button class="btn sm ghost" data-shoot="'+sh.id+'" data-from="'+sh.status+'" data-to="已確認"'+(invoiced?' disabled title="本期已請款，需先撤銷請款"':'')+'>'+(invoiced?'已請款・鎖定':'撤銷已拍攝')+'</button>';
     } else if(sh.status==="已拍攝"){ act='<div class="acts"><button class="btn sm ghost" data-notice="'+sh.id+'">📋 通告單</button></div><span class="meta">誤標請通知三根木撤銷</span>'; }
     else if(canLock) act='<div class="acts">'+btnLock+'<button class="btn sm" data-notice="'+sh.id+'" title="敲通告：寄給阿森、複製文字或存成圖片">📋 通告單</button><button class="btn sm ghost" data-resched="'+sh.id+'">改期</button></div>';
     else if(sh.status==="已確認") act='<div class="acts"><button class="btn sm" data-notice="'+sh.id+'">📋 通告單</button><button class="btn sm ghost" data-resched="'+sh.id+'">改期</button></div>';
     const dateCell = !sh.active ? esc(sh.date)
-      : sh.locked ? '<span class="lockd">🔒 '+esc(slash(sh.date))+'</span>'+((sh.live[0]||{}).lockedBy?'<div class="meta">'+esc(sh.live[0].lockedBy)+' 鎖定</div>':'')
+      : sh.locked ? '<span class="lockd">'+esc(slash(sh.date))+'</span>'+((sh.live[0]||{}).lockedBy?'<div class="meta">'+esc(sh.live[0].lockedBy)+' 確認</div>':'')
       : '<div class="cand-list">'+sh.cands.map(d=>'<span class="cand'+(lockOK(d)?'':' late')+'" title="'+(lockOK(d)?'':'來不及辦保險')+'">'+esc(shortW(d))+'</span>').join("")+'</div>'
-        + (sh.cands.some(lockOK) ? '<div class="meta">請於 '+esc(shortD(lockBy(sh.cands.find(lockOK))))+' 前鎖定</div>' : '<div class="meta s-bad">候選日都來不及辦保險</div>');
+        + (sh.cands.length>1 ? '<div class="meta">候選 '+sh.cands.length+' 天，待確認</div>' : '');
     const n=sh.live.length;
     const head='<tr class="shoot"><td class="num"><strong>'+esc(shootLabel(sh))+'</strong></td><td class="num">'+dateCell+'</td><td><strong>'+esc(a?a.name:sh.actor)+'</strong><div class="meta">'+esc(sh.actor)+'</div></td>'+
       '<td colspan="6">'+(sh.active ? '算 <strong>1 人次</strong>・共 '+n+' 支素材'+(n>1?'<span class="chip merge">合併拍攝</span>':'')+hoursBar(sh.hours) : '<span class="s-mute">已全部取消，不計人次</span>')+'</td>'+
@@ -323,7 +323,7 @@ $("xrows").addEventListener("click",e=>{
   if(e.target.closest("[data-x-cancel]")){ renderExport(); return; }
 });
 
-function bookActor(id){ setTab("book"); $("b-actor").value=id; if(!$("b-date").value){ $("b-date").value = minShootDate(); } syncForm("date"); $("b-title").focus(); }
+function bookActor(id){ setTab("book"); $("b-actor").value=id; if(!$("b-date").value){ const d=new Date(today); d.setDate(d.getDate()+7); $("b-date").value=fmt(d); } syncForm("date"); $("b-title").focus(); }
 /* MENU：演員細節 */
 function openActorView(id){
   const a=actorById(id); if(!a) return; const t=a.terms||{};
@@ -371,7 +371,7 @@ function notifyMailto(sh){
   const hrs=live.reduce((t,b)=>t+Number(b.hours||0),0);
   const subj="【敲通告】"+a.name+"（"+sh.actor+"）候選 "+sh.cands.map(shortD).join("、")+(live.length>1?"・共"+live.length+"支":"・"+(live[0]?bkName(live[0]):""));
   const okC=sh.cands.filter(lockOK);
-  const lines=["阿森您好：","","麻煩協助確認以下通告的檔期，並在平台上從候選日中鎖定一天，謝謝！"+(okC.length?"（請於 "+slashW(lockBy(okC[0]))+" 前鎖定，才來得及辦保險）":""),"",
+  const lines=["阿森您好：","","麻煩協助確認以下通告的檔期"+(sh.cands.length>1?"，並在平台上從候選日中確認一天":"")+"，謝謝！","",
     "演員："+a.name+"（"+sh.actor+"）",
     "候選日："+sh.cands.map(slashW).join("、"),
     "預估總時數："+hrs+" 小時"+(hrs>CAP?"（超過 "+CAP+" 小時，含超時）":""),
@@ -419,20 +419,18 @@ function syncForm(src){
   const r = renewOf($("b-start").value,t.length,t.renew);
   $("b-renew-date").value = r ? slash(r) : "";
   $("b-renew-hint").textContent = $("b-start").value ? "合約至 "+slash(endOf($("b-start").value,t.length))+"，到期前 "+t.renew+" 天提醒" : "填入 OA 日後自動計算";
-  const dates = formDates(), minD = minShootDate();
-  ["b-date","b-date2","b-date3"].forEach(id=>{ $(id).min = isAdmin ? "" : minD; });
-  $("b-date-hint").textContent = "最早可選 "+slashW(minD)+"（10 個工作天後，才來得及辦保險）。Casting 或大廣會從候選日中鎖定一天。";
-  const ex = dates.length ? pendingGroup($("b-actor").value, dates) : null;
+  const dates = formDates();
+  $("b-date-hint").textContent = "可填 1～3 個候選日。只填一天時，若當天這位演員已有拍攝會直接併入；填多天時，由 Casting 或大廣確認其中一天。";
+  const exL = dates.length===1 ? lockedShootOn($("b-actor").value, dates[0]) : null;
+  const ex = exL || (dates.length ? pendingGroup($("b-actor").value, dates) : null);
   const box=$("b-merge");
   const kl = dates.length && dates.every(d=>kocLock($("b-actor").value,$("b-product").value,$("b-role").value,d)) ? kocLock($("b-actor").value,$("b-product").value,$("b-role").value,dates[0]) : (dates.length?null:kocLock($("b-actor").value,$("b-product").value,$("b-role").value,fmt(today)));
-  const early = !isAdmin && dates.find(d=>d<minD);
   const addH = Number($("b-hours").value), totH = (ex?ex.hours:0)+addH, over = totH>CAP;
   $("b-otok-wrap").classList.toggle("hidden",!over||!!kl);
-  if(early){ box.className="msg err"; box.textContent="候選日 "+slash(early)+" 太早了：最早只能選 "+slashW(minD)+"（10 個工作天後）。"; }
-  else if(isAdmin && dates.find(d=>d<minD)){ box.className="msg err"; box.textContent="管理員可略過規則：候選日 "+slash(dates.find(d=>d<minD))+" 不到 10 個工作天，保險可能來不及辦，鎖定後通告單會標示【急件】。"; }
+  if(false){}
   else if(kl){ box.className="msg err"; box.innerHTML='這位演員已幫 <strong>'+esc(kl.product)+'</strong> 拍 KOC（'+esc(kl.title)+'，合約至 '+esc(slash(kocEnd(kl)))+'），不能再幫 '+esc($("b-product").value)+' 拍 KOC。可以改成情境演員，或換其他演員。'; }
-  else if(ex){ box.className="msg "+(over?"err":"info"); box.innerHTML='這位演員已有相同候選日（'+esc(ex.cands.map(shortD).join("、"))+'）的待敲定拍攝 <strong>'+esc(ex.id)+'</strong>（第 '+shootCycle(ex)+' 期，已登記 '+ex.live.length+' 支：'+esc(ex.live.map(b=>b.product+"「"+b.title+"」"+b.hours+"h").join("、"))+'）。這筆會<strong>合併為同一拍攝人次，不另佔額度、不另計拍攝費</strong>。<br>加上這支共 <strong>'+totH+' / '+CAP+' 小時</strong>'+(over?'，超過當天上限 '+(totH-CAP)+' 小時。':'，還剩 '+(CAP-totH)+' 小時。'); }
-  else if(dates.length){ const oc=openCycle(), k=cycleShoots(oc).length+1; box.className="msg plain"; box.textContent = (over?"單支就超過 "+CAP+" 小時上限。":"")+"這筆會先佔第 "+oc+" 期的第 "+k+" / 7 人次（待敲定）"+(k===QUOTA?"，排滿後本期即可請款":"")+"。鎖定日期時，如果那天這位演員已有拍攝，會自動合併成 1 人次並釋出這一點；當天上限 "+CAP+" 小時。"; }
+  else if(ex){ box.className="msg "+(over?"err":"info"); box.innerHTML=(exL ? '這位演員在 '+esc(slashW(ex.date))+' 已有確認的拍攝 <strong>'+esc(ex.id)+'</strong>，這支會直接併入，不需再確認' : '這位演員已有相同候選日（'+esc(ex.cands.map(shortD).join("、"))+'）的待敲定拍攝 <strong>'+esc(ex.id)+'</strong>')+'（第 '+shootCycle(ex)+' 期，已登記 '+ex.live.length+' 支：'+esc(ex.live.map(b=>b.product+"「"+b.title+"」"+b.hours+"h").join("、"))+'）。這筆會<strong>合併為同一拍攝人次，不另佔額度、不另計拍攝費</strong>。<br>加上這支共 <strong>'+totH+' / '+CAP+' 小時</strong>'+(over?'，超過當天上限 '+(totH-CAP)+' 小時。':'，還剩 '+(CAP-totH)+' 小時。'); }
+  else if(dates.length){ const oc=openCycle(), k=cycleShoots(oc).length+1; box.className="msg plain"; box.textContent = (over?"單支就超過 "+CAP+" 小時上限。":"")+"這筆會先佔第 "+oc+" 期的第 "+k+" / 7 人次（待確認）"+(k===QUOTA?"，排滿後本期即可請款":"")+"。確認日期時，如果那天這位演員已有拍攝，會自動合併成 1 人次並釋出這一點；當天上限 "+CAP+" 小時。"; }
   else { box.className="hidden"; }
 }
 $("b-product").addEventListener("change",()=>{firstTouched=false;syncForm("product");});
@@ -452,9 +450,8 @@ $("book-form").addEventListener("submit",async e=>{
   const msg=(t,ok)=>{$("b-msg").innerHTML='<div class="msg '+(ok?"ok":"err")+'">'+esc(t)+'</div>';};
   const dates=formDates(), actor=$("b-actor").value, title=$("b-title").value.trim(), start=$("b-start").value;
   if(!dates.length||!actor||!title||!$("b-mno").value.trim()) return msg("請填寫演員、素材管理編號、素材篇名，並至少選 1 個拍攝日期。");
-  const minD=minShootDate(); const early=!isAdmin && dates.find(d=>d<minD);
-  if(early) return msg("候選日 "+slash(early)+" 太早了：最早只能選 "+slash(minD)+"（10 個工作天後），才來得及辦保險。");
-  const ex=pendingGroup(actor,dates);
+  const exL = dates.length===1 ? lockedShootOn(actor,dates[0]) : null;
+  const ex = exL || pendingGroup(actor,dates);
   const cycle = ex ? shootCycle(ex) : openCycle();
   const kl = dates.every(d=>kocLock(actor,$("b-product").value,$("b-role").value,d)) ? kocLock(actor,$("b-product").value,$("b-role").value,dates[0]) : null;
   if(kl) return msg("這位演員已幫 "+kl.product+" 拍 KOC（合約至 "+slash(kocEnd(kl))+"），不能再幫 "+$("b-product").value+" 拍 KOC。請改成情境演員，或換其他演員。");
@@ -469,8 +466,9 @@ $("book-form").addEventListener("submit",async e=>{
   if(res.error) return msg(res.error);
   const nb = bookings.find(x=>x.id===res.data.id) || res.data;
   const nc = nb.cycle||cycle; cyc=nc; renderAll(); const left=QUOTA-cycleShoots(nc).length;
-  msg(ex ? "已送出 "+$("b-mno").value.trim()+"，和相同候選日的預約併為同一場（共 "+(ex.live.length+1)+" 支素材、"+totH+" 小時，算 1 人次）。等待鎖定日期。第 "+nc+" 期剩餘 "+left+" 人次。"
-         : "已送出 "+$("b-mno").value.trim()+"（第 "+nc+" 期），候選日 "+dates.map(shortW).join("、")+"，等待鎖定日期。"+(left>0?"本期剩餘 "+left+" 人次。":"本期 7 人次已排滿，全數拍攝完成後 Casting 即可請款。"),true);
+  msg(exL ? "已送出 "+$("b-mno").value.trim()+"，直接併入 "+slashW(exL.date)+" 已確認的拍攝（共 "+(exL.live.length+1)+" 支素材、"+totH+" 小時，算 1 人次）。"
+    : ex ? "已送出 "+$("b-mno").value.trim()+"，和相同候選日的預約併為同一場（共 "+(ex.live.length+1)+" 支素材、"+totH+" 小時，算 1 人次）。等待確認日期。第 "+nc+" 期剩餘 "+left+" 人次。"
+         : "已送出 "+$("b-mno").value.trim()+"（第 "+nc+" 期），"+(dates.length>1?"候選日 "+dates.map(shortW).join("、"):"拍攝日 "+shortW(dates[0]))+"，等待確認日期。"+(left>0?"本期剩餘 "+left+" 人次。":"本期 7 人次已排滿，全數拍攝完成後 Casting 即可請款。"),true);
   openReceipt(nb, !!ex, nc);
   $("b-title").value=""; $("b-mno").value=""; $("b-script").value=""; $("b-note").value=""; $("b-otok").checked=false; $("b-start").value=""; syncForm();
 });
@@ -533,11 +531,11 @@ let receiptBk=null;
 function openReceipt(b, ex, cycle){
   receiptBk=b; const info=receiptInfo(b); const a=info.a;
   const point = (ex!==undefined && cycle!==undefined) ? (ex?"併入同場，不另計點":"第 "+cycle+" 期 第 "+(cycleShoots(cycle).findIndex(sh=>sh.id===b.shoot)+1)+" / 7 點") : info.point;
-  const st = b.status==="待確認"||!b.status ? "待鎖定拍攝日期" : b.status;
+  const st = b.status==="待確認"||!b.status ? "待確認拍攝日期" : b.status;
   const row=(l,v)=>'<div class="r-row"><span>'+esc(l)+'</span><span>'+esc(v)+'</span></div>';
   $("r-body").innerHTML='<div class="r-shop" id="r-title">Casting Drive-Thru</div><div class="r-sub">演員預約平台・點餐單</div><div class="r-cut"></div>'+
     '<div class="r-lbl">素材管理編號</div><div class="r-no">'+esc(bkName(b))+'</div><div class="r-cut"></div>'+
-    row("演員",a.name+"（"+b.actor+"）")+row("商品",b.product+"・"+b.team)+row("拍攝需求",b.role)+row("素材",b.title)+(b.status==="待確認"||!b.status ? row("候選日",(b.cands||[b.date]).map(shortW).join("、")) : row("拍攝日","🔒 "+slashW(b.date)))+row("預估時數",b.hours+" 小時")+(b.place?row("拍攝地點",b.place):"")+
+    row("演員",a.name+"（"+b.actor+"）")+row("商品",b.product+"・"+b.team)+row("拍攝需求",b.role)+row("素材",b.title)+(b.status==="待確認"||!b.status ? row("候選日",(b.cands||[b.date]).map(shortW).join("、")) : row("拍攝日","✓ "+slashW(b.date)))+row("預估時數",b.hours+" 小時")+(b.place?row("拍攝地點",b.place):"")+
     '<div class="r-cut"></div>'+row("集點",point)+row("登記人",b.by||myName())+
     '<div class="r-cut"></div><div class="r-status">狀態：'+esc(st)+'</div><div class="r-bar" aria-hidden="true"></div><div class="r-thanks">THANK YOU ・ 請等候叫號</div>';
   $("r-msg").textContent="";
@@ -545,14 +543,14 @@ function openReceipt(b, ex, cycle){
 }
 function receiptText(b){
   const info=receiptInfo(b); const a=info.a;
-  const st = b.status==="待確認"||!b.status ? "待鎖定拍攝日期" : b.status;
+  const st = b.status==="待確認"||!b.status ? "待確認拍攝日期" : b.status;
   return ["【Casting Drive-Thru 預約】",
     "素材管理編號："+bkName(b),
     "演員："+a.name+"（"+b.actor+"）",
     "商品："+b.product+"・"+b.team,
     "拍攝需求："+b.role,
     "素材："+b.title,
-    (b.status==="待確認"||!b.status ? "候選日："+(b.cands||[b.date]).map(slashW).join("、") : "拍攝日（已鎖定）："+slashW(b.date)),
+    (b.status==="待確認"||!b.status ? "候選日："+(b.cands||[b.date]).map(slashW).join("、") : "拍攝日（已確認）："+slashW(b.date)),
     "預估時數："+b.hours+" 小時",
     b.place?"拍攝地點："+b.place:null,
     "集點："+info.point,
@@ -598,7 +596,7 @@ function openDetail(id){
   const sec=(t,rows)=>'<section class="d-sec"><h4>'+esc(t)+'</h4><dl>'+rows.filter(r=>r).map(r=>'<div><dt>'+esc(r[0])+'</dt><dd>'+(r[2]?r[1]:esc(r[1]||"—"))+'</dd></div>').join("")+'</dl></section>';
   $("d-title").innerHTML=esc(bkName(b))+' <span class="pill '+statusCls[b.status]+'">'+esc(b.status)+'</span>';
   $("d-body").innerHTML=
-    sec("拍攝資訊",[["演員",a.name+"（"+b.actor+"）"],["商品",b.product],["素材管理編號",b.mno],["素材篇名",b.title],["拍攝需求",b.role],[b.status==="待確認"?"候選日期":"拍攝日期", b.status==="待確認" ? (b.cands||[b.date]).map(slash).join("、") : "🔒 "+slash(b.date)],["預估時數",b.hours+" 小時"],["拍攝地點",b.place],["負責組別",b.team],["登記人",b.by]])+
+    sec("拍攝資訊",[["演員",a.name+"（"+b.actor+"）"],["商品",b.product],["素材管理編號",b.mno],["素材篇名",b.title],["拍攝需求",b.role],[b.status==="待確認"?"候選日期":"拍攝日期", b.status==="待確認" ? (b.cands||[b.date]).map(slash).join("、") : "✓ "+slash(b.date)],["預估時數",b.hours+" 小時"],["拍攝地點",b.place],["負責組別",b.team],["登記人",b.by]])+
     sec("同場與集點",[["同場素材",sib.length+" 支・共 "+hrs+" / "+CAP+" 小時"],["請款期數","第 "+b.cycle+" 期"+((cycleInv||{})[b.cycle]?"（"+slash(cycleInv[b.cycle])+" 已請款）":"")]])+
     sec("合約與肖像授權",[["本素材合約開始日（OA）",b.start?slash(b.start):"未定"],["合約至",b.start?slash(end)+"（"+lenLabel(b.length)+"）":"填入 OA 日後計算（"+lenLabel(b.length)+"）"],["合約更新提醒日",b.start?slash(renew):"—"],["WEB平台",(b.web||[]).join("、")],["二次利用",b.second],["AI 修圖 / 影片生成",b.ai],["綁競品（成分 / 功効）",b.ci+" / "+b.ce],["保密合約",b.nda]])+
     sec("腳本與備考",[["腳本",b.script?(isUrl?'<a href="'+esc(b.script)+'" target="_blank" rel="noopener">開啟腳本連結</a><div class="meta">'+esc(b.script)+'</div>':esc(b.script)):"—",true],["備考",b.note]])+
@@ -618,7 +616,7 @@ function openEditBk(id){
   $("e-title").textContent="編輯 "+bkName(b);
   const sibN=bookings.filter(x=>x.shoot===b.shoot&&x.id!==b.id&&counts(x)).length;
   $("e-fixed").textContent=a.name+"（"+b.actor+"）・"+b.product+"　｜　演員和商品不能修改，要換請取消後重新預約。"+(locked?"　已拍攝或已請款：拍攝日期、時數與拍攝需求已鎖定。":"");
-  $("e-date-show").textContent = b.status==="待確認" ? "候選："+(b.cands||[b.date]).map(shortW).join("、") : "🔒 "+slashW(b.date);
+  $("e-date-show").textContent = b.status==="待確認" ? "候選："+(b.cands||[b.date]).map(shortW).join("、") : "✓ "+slashW(b.date);
   $("e-resched").classList.toggle("hidden", locked || !(b.status==="待確認"||b.status==="已確認"));
   $("e-date-hint").textContent = sibN ? "同場還有 "+sibN+" 支素材；「改期」只改這一支" : "";
 
@@ -656,7 +654,7 @@ $("e-save").onclick=async()=>{
   toast("已更新 "+bkName(next)+(changed.length?"（"+changed.map(k=>names[k]).join("、")+"）":""), null);
 };
 
-/* 預約總表：鎖定日期（大廣或 Casting） */
+/* 預約總表：確認日期（大廣或 Casting） */
 let lockingShoot=null;
 function openLock(id){
   const sh=shootById(id); if(!sh) return; lockingShoot=sh;
@@ -666,8 +664,8 @@ function openLock(id){
     const wd=workdaysBetween(td,d), other=lockedShootOn(sh.actor,d,sh.id), tot=sh.hours+(other?other.hours:0);
     const koc=sh.live.filter(b=>b.role==="KOC").map(b=>kocLock(b.actor,b.product,"KOC",d,b.id)).find(Boolean);
     const bad = d<=td ? "已經過了" : (other&&other.status==="已拍攝") ? "那天已拍攝完成" : koc ? "已綁 "+koc.product+" 的 KOC" : "";
-    const notes = bad ? [bad] : [lockOK(d) ? "✅ 還有 "+wd+" 個工作天" : "⚠ 只剩 "+wd+" 個工作天，保險時程不足"];
-    if(!bad && other) notes.push("會和同日已鎖定的拍攝合併，共 "+tot+" 小時"+(tot>CAP?"（超過 "+CAP+" 小時）":""));
+    const notes = bad ? [bad] : ["距今 "+wd+" 個工作天"];
+    if(!bad && other) notes.push("會和同日已確認的拍攝合併，共 "+tot+" 小時"+(tot>CAP?"（超過 "+CAP+" 小時）":""));
     return '<label class="lk-opt'+(bad?' dis':lockOK(d)?'':' late')+'"><input type="radio" name="lk-d" value="'+d+'" data-tot="'+tot+'" data-merge="'+(other?1:0)+'"'+(bad?' disabled':'')+'><span class="lk-d">'+esc(slashW(d))+'</span><span class="lk-n">'+esc(notes.join("・"))+'</span></label>';
   }).join("");
   $("lk-warn").innerHTML=""; $("lk-msg").innerHTML=""; $("lk-otok").checked=false; $("lk-otok-wrap").classList.add("hidden"); $("lk-ok").disabled=true;
@@ -675,7 +673,7 @@ function openLock(id){
 }
 $("lk-opts").addEventListener("change",e=>{ const r=e.target.closest("input[name=lk-d]"); if(!r) return; const d=r.value;
   $("lk-ok").disabled=false; $("lk-otok-wrap").classList.toggle("hidden", Number(r.dataset.tot)<=CAP); $("lk-msg").innerHTML="";
-  $("lk-warn").innerHTML = lockOK(d) ? "" : '<div class="msg err">離拍攝只剩 '+workdaysBetween(fmt(today),d)+' 個工作天，Mia 辦保險需要 10 個工作天（鎖定當天算第 1 天）。仍可鎖定，通告單會標示【急件】。</div>'; });
+  $("lk-warn").innerHTML = ""; });
 $("lk-x").onclick=$("lk-cancel").onclick=()=>$("lockdlg").close();
 $("lockdlg").addEventListener("click",e=>{ if(e.target===$("lockdlg")) $("lockdlg").close(); });
 $("lk-ok").onclick=async()=>{
@@ -687,20 +685,19 @@ $("lk-ok").onclick=async()=>{
   if(res.error){ $("lk-msg").innerHTML='<div class="msg err">'+esc(res.error)+'</div>'; return; }
   $("lockdlg").close();
   const nb=bookings.find(b=>b.id===sh.live[0].id); const newShoot=(nb&&nb.shoot)||sh.id;
-  toast("已鎖定 "+slashW(d)+(merged?"，併入同日拍攝":"")+(lockOK(d)?"":"（保險時程不足）"), merged ? null : async()=>{ if(await call("set_shoot_status",{p_shoot:newShoot,p_to:"待確認"})) toast("已解除鎖定",null); });
+  toast("已確認 "+slashW(d)+(merged?"，併入同日拍攝":""), merged ? null : async()=>{ if(await call("set_shoot_status",{p_shoot:newShoot,p_to:"待確認"})) toast("已退回待確認",null); });
   if(role!=="casting") openNotice(newShoot);
 };
 
-/* 預約總表：改期（重新給候選日，解除鎖定） */
+/* 預約總表：改期（重新給候選日；只填一天且當天已有確認的拍攝時直接併入） */
 let reschIds=[];
 function openResched(ids){
   const items=bookings.filter(b=>ids.includes(b.id)&&counts(b)); if(!items.length) return; reschIds=items.map(b=>b.id);
   const a=actorById(items[0].actor)||{name:items[0].actor}; const wasLocked=items.some(b=>b.status==="已確認");
   $("rs-info").textContent=a.name+"（"+items[0].actor+"）・"+items.length+" 支素材："+items.map(b=>b.product+"「"+b.title+"」").join("、")
-    +"　｜　目前："+(wasLocked?"🔒 "+slashW(items[0].date):"候選 "+items[0].cands.map(shortD).join("、"));
-  const minD=minShootDate();
-  ["rs-d1","rs-d2","rs-d3"].forEach(id=>{ $(id).value=""; $(id).min=isAdmin?"":minD; });
-  $("rs-hint").textContent="最早可選 "+slashW(minD)+"。改期後會解除鎖定，需重新鎖定日期"+(wasLocked?"；送出後會提醒你通知 Mia 暫停辦理保險":"")+"。";
+    +"　｜　目前："+(wasLocked?"✓ "+slashW(items[0].date):"候選 "+items[0].cands.map(shortD).join("、"));
+  ["rs-d1","rs-d2","rs-d3"].forEach(id=>{ $(id).value=""; });
+  $("rs-hint").textContent="只填一天時，若當天這位演員已有確認的拍攝會直接併入；否則改期後需要重新確認日期"+(wasLocked?"。送出後會提醒你通知 Mia":"")+"。";
   $("rs-msg").innerHTML=""; $("rs-otok").checked=false; $("rs-otok-wrap").classList.add("hidden");
   $("rsdlg").showModal();
 }
@@ -710,16 +707,16 @@ $("rs-ok").onclick=async()=>{
   const err=t=>{$("rs-msg").innerHTML='<div class="msg err">'+esc(t)+'</div>';};
   const dates=[...new Set(["rs-d1","rs-d2","rs-d3"].map(id=>$(id).value).filter(Boolean))].sort();
   if(!dates.length) return err("請至少選 1 個新的候選日。");
-  const minD=minShootDate(), early=!isAdmin&&dates.find(d=>d<minD); if(early) return err("候選日 "+slash(early)+" 太早了：最早只能選 "+slash(minD)+"（10 個工作天後）。");
+
   const items=bookings.filter(b=>reschIds.includes(b.id)); const before=items.map(b=>({...b})); const wasLocked=items.some(b=>b.status==="已確認");
-  const grp=pendingGroup(items[0].actor,dates,reschIds); const tot=items.reduce((t,b)=>t+Number(b.hours||0),0)+(grp?grp.hours:0);
+  const grp=(dates.length===1 && lockedShootOn(items[0].actor,dates[0],items[0].shoot)) || pendingGroup(items[0].actor,dates,reschIds); const tot=items.reduce((t,b)=>t+Number(b.hours||0),0)+(grp?grp.hours:0);
   if(tot>CAP && !$("rs-otok").checked){ $("rs-otok-wrap").classList.remove("hidden"); return err("這場加總 "+tot+" 小時，超過上限 "+CAP+" 小時。請勾選已確認超時，或換其他日期。"); }
   $("rs-ok").disabled=true;
   const res=await call("set_candidates",{p_ids:reschIds,p_dates:dates,p_overtime_ok:$("rs-otok").checked},{quiet:true});
   $("rs-ok").disabled=false;
   if(res.error) return err(res.error);
   $("rsdlg").close();
-  toast("已改期，新的候選日："+dates.map(shortD).join("、")+"，請重新鎖定日期",null);
+  { const nb=bookings.find(b=>b.id===reschIds[0]); toast(nb&&nb.status==="已確認" ? "已改期並併入 "+shortW(dates[0])+" 已確認的拍攝" : "已改期，新的候選日："+dates.map(shortD).join("、")+"，請確認日期",null); }
   if(wasLocked && role!=="casting") showReschedNotice(before, dates);
 };
 
@@ -746,28 +743,28 @@ function openNotice(shootId){
   const due=subWorkdays(sh.date,1), places=[...new Set(live.map(b=>b.place).filter(Boolean))].join("、")||"未填";
   const items=live.map((b,i)=>(i+1)+". "+bkName(b)+"｜"+b.product+"・"+b.team+"｜"+b.role+"｜"+b.title+"｜"+b.hours+" 小時");
   const terms=termsRows(b0);
-  const text=["Mia 您好：","","以下演員的拍攝日期已鎖定，麻煩協助辦理保險與合約，謝謝！",
-    urgent?"【急件】鎖定日到拍攝日只有 "+wd+" 個工作天，保險時程不足，請協助趕件或回覆是否可行。":null,"",
-    "■ 拍攝日："+slashW(sh.date)+"（已鎖定）","■ 保險需完成："+slashW(due)+" 前","■ 演員："+a.name+"（"+sh.actor+"）","■ 拍攝地點："+places,"■ 預估總時數："+sh.hours+" 小時","",
+  const text=["Mia 您好：","","以下演員的拍攝日期已確認，麻煩協助辦理保險與合約，謝謝！",
+    urgent?"【急件】確認日到拍攝日只有 "+wd+" 個工作天，保險時程不足，請協助趕件或回覆是否可行。":null,"",
+    "■ 拍攝日："+slashW(sh.date)+"（已確認）","■ 保險需完成："+slashW(due)+" 前","■ 演員："+a.name+"（"+sh.actor+"）","■ 拍攝地點："+places,"■ 預估總時數："+sh.hours+" 小時","",
     "■ 拍攝內容（共 "+live.length+" 支"+(live.length>1?"，同日同場算 1 人次":"")+"）",...items,"",
     "■ 合約條件",...terms.map(t=>t[0]+"："+t[1]),"",
-    "登記人："+[...new Set(live.map(b=>b.by))].join("、")+"　鎖定："+(b0.lockedBy||"")+" "+shortD(lockDay),
+    "登記人："+[...new Set(live.map(b=>b.by))].join("、")+"　確認："+(b0.lockedBy||"")+" "+shortD(lockDay),
     "平台連結："+location.origin+location.pathname,"","※ 演員本名、身分證字號等保險所需個資，請向 Casting 公司（阿森）索取。"].filter(x=>x!==null).join("\n");
-  showNotice({heading:"通告單", sub:"保險・合約用（寄給 Mia）", urgent: urgent?"【急件】鎖定到拍攝只有 "+wd+" 個工作天":"",
+  showNotice({heading:"通告單", sub:"保險・合約用（寄給 Mia）", urgent: urgent?"【急件】確認到拍攝只有 "+wd+" 個工作天":"",
     subject:(urgent?"【急件】":"")+"【通告】"+a.name+" "+slashW(sh.date)+"（"+live.length+" 支素材）", text,
     file:"通告單_"+a.name+"_"+sh.date,
-    rows:[["拍攝日","🔒 "+slashW(sh.date)],["保險需完成",slashW(due)+" 前"],["演員",a.name+"（"+sh.actor+"）"],["拍攝地點",places],["預估總時數",sh.hours+" 小時"],"cut","#拍攝內容（共 "+live.length+" 支）",
-      ...live.map(b=>[bkName(b),b.product+"・"+b.role+"・"+b.title+"・"+b.hours+"h"]),"cut","#合約條件",...terms,"cut",["登記人",[...new Set(live.map(b=>b.by))].join("、")],["鎖定",(b0.lockedBy||"")+" "+shortD(lockDay)]]});
+    rows:[["拍攝日","✓ "+slashW(sh.date)],["保險需完成",slashW(due)+" 前"],["演員",a.name+"（"+sh.actor+"）"],["拍攝地點",places],["預估總時數",sh.hours+" 小時"],"cut","#拍攝內容（共 "+live.length+" 支）",
+      ...live.map(b=>[bkName(b),b.product+"・"+b.role+"・"+b.title+"・"+b.hours+"h"]),"cut","#合約條件",...terms,"cut",["登記人",[...new Set(live.map(b=>b.by))].join("、")],["確認",(b0.lockedBy||"")+" "+shortD(lockDay)]]});
 }
-/* 未鎖定：敲通告單（寄給阿森，請他確認檔期並在平台鎖定） */
+/* 未確認：敲通告單（複製或存圖給阿森） */
 function openCallSheet(sh){
   const a=actorById(sh.actor)||{name:sh.actor}; const live=sh.live.slice().sort((x,y)=>x.id.localeCompare(y.id));
   const okC=sh.cands.filter(lockOK), places=[...new Set(live.map(b=>b.place).filter(Boolean))].join("、")||"未填";
   const u=new URL(notifyMailto(sh));
-  showNotice({heading:"敲通告", sub:"日期鎖定後，才會產生寄給 Mia 的通告單", noMail:true, urgent: okC.length?"":"候選日都不到 10 個工作天，保險可能來不及辦",
+  showNotice({heading:"敲通告", sub:"日期確認後，才會產生寄給 Mia 的通告單", noMail:true, urgent:"",
     to:(window.CASTING_CONFIG||{}).CASTING_NOTIFY_EMAIL||"", toName:"阿森",
     subject:u.searchParams.get("subject")||"", text:u.searchParams.get("body")||"", file:"敲通告_"+a.name+"_"+sh.cands[0],
-    rows:[["演員",a.name+"（"+sh.actor+"）"],["候選日",sh.cands.map(shortW).join("、")],["請於",okC.length?shortW(lockBy(okC[0]))+" 前鎖定":"盡快"],["拍攝地點",places],["預估總時數",sh.hours+" 小時"],"cut","#拍攝內容（共 "+live.length+" 支）",
+    rows:[["演員",a.name+"（"+sh.actor+"）"],["候選日",sh.cands.map(shortW).join("、")],["拍攝地點",places],["預估總時數",sh.hours+" 小時"],"cut","#拍攝內容（共 "+live.length+" 支）",
       ...live.map(b=>[bkName(b),b.product+"・"+b.role+"・"+b.title+"・"+b.hours+"h"]),...live.filter(b=>b.note).map(b=>["備考 "+bkName(b),b.note]),"cut",["登記人",[...new Set(live.map(b=>b.by))].join("、")]]});
 }
 function showCancelNotice(b){
@@ -776,15 +773,15 @@ function showCancelNotice(b){
     "■ 演員："+a.name+"（"+b.actor+"）","■ 原拍攝日："+slashW(b.date),"■ 取消素材："+bkName(b)+"｜"+b.product+"・"+b.role+"｜"+b.title,"",
     left.length?"同場其他 "+left.length+" 支素材照常拍攝："+left.map(x=>bkName(x)+" "+x.title).join("、"):"這位演員當天的拍攝已全部取消。",
     "","平台連結："+location.origin+location.pathname].join("\n");
-  showNotice({heading:"取消通知", sub:"已鎖定的素材被取消，請通知 Mia", urgent:"", subject:"【取消】"+a.name+" "+slashW(b.date)+" "+bkName(b), text, file:"取消通知_"+a.name+"_"+b.date,
+  showNotice({heading:"取消通知", sub:"已確認的素材被取消，請通知 Mia", urgent:"", subject:"【取消】"+a.name+" "+slashW(b.date)+" "+bkName(b), text, file:"取消通知_"+a.name+"_"+b.date,
     rows:[["演員",a.name+"（"+b.actor+"）"],["原拍攝日",slashW(b.date)],["取消素材",bkName(b)+" "+b.title],["同場其他素材",left.length?left.length+" 支照常拍攝":"全部取消"]]});
 }
 function showReschedNotice(items, dates){
   const b=items[0], a=actorById(b.actor)||{name:b.actor};
-  const text=["Mia 您好：","","以下通告已改期，原日期的保險與合約請先暫停；新日期鎖定後會再寄通告單，謝謝！","",
-    "■ 演員："+a.name+"（"+b.actor+"）","■ 原拍攝日："+slashW(b.date)+"（已解除鎖定）","■ 新的候選日："+dates.map(slashW).join("、"),
+  const text=["Mia 您好：","","以下通告已改期，原日期的保險與合約請先暫停；新日期確認後會再寄通告單，謝謝！","",
+    "■ 演員："+a.name+"（"+b.actor+"）","■ 原拍攝日："+slashW(b.date)+"（已取消確認）","■ 新的候選日："+dates.map(slashW).join("、"),
     "■ 素材："+items.map(x=>bkName(x)+" "+x.title).join("、"),"","平台連結："+location.origin+location.pathname].join("\n");
-  showNotice({heading:"改期通知", sub:"已鎖定的通告改期，請通知 Mia", urgent:"", subject:"【改期】"+a.name+" 原 "+slashW(b.date)+"（"+items.length+" 支素材）", text, file:"改期通知_"+a.name+"_"+b.date,
+  showNotice({heading:"改期通知", sub:"已確認的通告改期，請通知 Mia", urgent:"", subject:"【改期】"+a.name+" 原 "+slashW(b.date)+"（"+items.length+" 支素材）", text, file:"改期通知_"+a.name+"_"+b.date,
     rows:[["演員",a.name+"（"+b.actor+"）"],["原拍攝日",slashW(b.date)],["新的候選日",dates.map(shortW).join("、")],["素材",items.length+" 支"]]});
 }
 $("n-copy").onclick=async()=>{ if(!noticeCur) return; $("n-msg").textContent = await copyText(noticeCur.text) ? "已複製，可以貼到 LINE 或 email" : "複製失敗"; };

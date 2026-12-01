@@ -524,7 +524,7 @@ table.xl td.rem{text-align:left;white-space:normal;min-width:240px}
         <label class="wide">備考（角色需求、注意事項）<textarea id="b-note" rows="2" placeholder="例：需自備服裝、有 2 句台詞、已簽保密合約"></textarea></label>
       </div>
       <div id="b-msg"></div>
-      <div class="bar"><span class="note grow">送出後狀態為「待敲定」，由 Casting 或大廣從候選日中鎖定一天。取消的預約不計入額度。</span><button class="btn primary" type="submit">送出預約</button></div>
+      <div class="bar"><span class="note grow">送出後狀態為「待敲定」，由 Casting 或大廣確認日期；只填一天且當天已有確認的拍攝時直接併入。取消的預約不計入額度。</span><button class="btn primary" type="submit">送出預約</button></div>
     </form>
   </section>
 
@@ -648,7 +648,7 @@ table.xl td.rem{text-align:left;white-space:normal;min-width:240px}
   <div id="e-msg"></div>
   <div class="bar" style="justify-content:flex-end;margin-top:10px"><button class="btn" value="cancel" formnovalidate>取消</button><button class="btn primary" id="e-save" type="button">儲存修改</button></div>
 </form></dialog>
-<dialog id="lockdlg" class="detail-dlg" style="width:min(560px,94vw)" aria-labelledby="lk-title"><div class="dlg-head"><h3 id="lk-title" style="margin:0">🔒 鎖定拍攝日期</h3><button class="dlg-x" id="lk-x" aria-label="關閉視窗">×</button></div><p class="meta" id="lk-info"></p><div class="lk-opts" id="lk-opts" role="radiogroup" aria-label="候選日期"></div><div id="lk-warn"></div><label class="otok hidden" id="lk-otok-wrap"><input type="checkbox" id="lk-otok"> 已和 Casting 公司確認超時，超過 6 小時的部分依演員卡超時費計算</label><div id="lk-msg"></div><div class="bar" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="lk-cancel">取消</button><button class="btn primary" id="lk-ok" disabled>鎖定這一天</button></div></dialog>
+<dialog id="lockdlg" class="detail-dlg" style="width:min(560px,94vw)" aria-labelledby="lk-title"><div class="dlg-head"><h3 id="lk-title" style="margin:0">✓ 確認拍攝日期</h3><button class="dlg-x" id="lk-x" aria-label="關閉視窗">×</button></div><p class="meta" id="lk-info"></p><div class="lk-opts" id="lk-opts" role="radiogroup" aria-label="候選日期"></div><div id="lk-warn"></div><label class="otok hidden" id="lk-otok-wrap"><input type="checkbox" id="lk-otok"> 已和 Casting 公司確認超時，超過 6 小時的部分依演員卡超時費計算</label><div id="lk-msg"></div><div class="bar" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="lk-cancel">取消</button><button class="btn primary" id="lk-ok" disabled>確認這一天</button></div></dialog>
 <dialog id="rsdlg" class="detail-dlg" style="width:min(560px,94vw)" aria-labelledby="rs-title"><div class="dlg-head"><h3 id="rs-title" style="margin:0">改期</h3><button class="dlg-x" id="rs-x" aria-label="關閉視窗">×</button></div><p class="meta" id="rs-info"></p><label class="rs-lbl">新的候選日期（最多 3 個）<div class="cands"><input type="date" id="rs-d1" aria-label="候選日 1"><input type="date" id="rs-d2" aria-label="候選日 2（選填）"><input type="date" id="rs-d3" aria-label="候選日 3（選填）"></div><span class="hint" id="rs-hint"></span></label><label class="otok hidden" id="rs-otok-wrap"><input type="checkbox" id="rs-otok"> 已和 Casting 公司確認超時</label><div id="rs-msg"></div><div class="bar" style="justify-content:flex-end;margin-top:12px"><button class="btn ghost" id="rs-cancel">取消</button><button class="btn primary" id="rs-ok">送出改期</button></div></dialog>
 <dialog id="notice" class="receipt-dlg" aria-labelledby="n-title"><div class="receipt notice" id="n-body"></div><div class="r-msg" id="n-msg" role="status"></div><form method="dialog" class="r-actions"><a class="btn r-btn" id="n-mail" href="#">✉ 寄給 Mia</a><button type="button" class="btn r-btn" id="n-copy">複製文字</button><button type="button" class="btn r-btn" id="n-img">存成圖片</button><button class="btn primary" value="ok">關閉</button></form></dialog>
 <dialog id="receipt" class="receipt-dlg" aria-labelledby="r-title"><div class="receipt" id="r-body"></div><div class="r-msg" id="r-msg" role="status"></div><form method="dialog" class="r-actions"><button type="button" class="btn r-btn" id="r-img">存成圖片</button><button type="button" class="btn r-btn" id="r-copy">複製文字</button><button class="btn primary" value="ok">收下</button></form></dialog>
@@ -701,7 +701,7 @@ table.xl td.rem{text-align:left;white-space:normal;min-width:240px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
-<script src="config.js?v=202611241828"></script>
-<script src="app.js?v=202611241828"></script>
+<script src="config.js?v=202612011712"></script>
+<script src="app.js?v=202612011712"></script>
 </body>
 </html>
